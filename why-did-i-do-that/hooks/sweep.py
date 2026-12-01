@@ -2,8 +2,7 @@
 """Hooks for why-did-i-do-that. Detects moments and tracks unswept sessions; never writes entries.
 
 shortcut: decisions made after a sweep in the same session are not caught up; track a
-sweep timestamp if that starts losing entries.
-shortcut: two sessions ending at once can lose one pending entry; add a lock if it happens.
+sweep timestamp if that starts losing entries.shortcut: the state lock uses fcntl, so Windows runs unlocked; add msvcrt locking if needed there.
 """
 import json
 import os
@@ -11,6 +10,11 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
 
 PHRASES = ("wrapping up", "done for today", "calling it a day", "that's it for today", "end of session")
 
@@ -91,6 +95,15 @@ def main(argv: list) -> int:
     if not decisions.is_dir():
         return 0
     path = decisions / ".sweep.json"
+    # Held until the file closes, so the read-modify-write below is one step.
+    with open(decisions / ".sweep.lock", "a") as lock:
+        if fcntl:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        handle(event, session, cwd, data, path)
+    return 0
+
+
+def handle(event: str, session: str, cwd: str, data: dict, path: Path) -> None:
     state = load(path)
 
     if event == "swept":
@@ -125,8 +138,6 @@ def main(argv: list) -> int:
         if not known and os.path.isfile(transcript):
             state["pending"].append({"session_id": session, "transcript_path": transcript})
             save(path, state)
-
-    return 0
 
 
 if __name__ == "__main__":

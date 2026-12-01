@@ -50,7 +50,7 @@ Claude drafts entries at natural pauses; you approve, edit or skip. Saying "wrap
 - Spotting decisions mid-session relies on Claude's judgment and can miss some.
 - A catch-up sweep needs the old transcript to still exist.
 - Decisions made after a sweep in the same session are not caught up.
-- Two sessions ending at the same moment can lose one catch-up note.
+- On Windows, two sessions ending at the same moment can lose one catch-up note.
 
 ## Test
 

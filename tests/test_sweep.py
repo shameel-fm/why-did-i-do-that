@@ -136,6 +136,22 @@ class SweepTest(unittest.TestCase):
         self.hook("SessionEnd")
         self.assertIn("sweep.py transcript ", self.hook("SessionStart", session="s2"))
 
+    def test_simultaneous_session_ends_all_noted(self):
+        self.decisions()
+        ids = [f"s{i}" for i in range(40)]
+        procs = [subprocess.Popen([sys.executable, str(SCRIPT)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in ids]
+        for proc, session in zip(procs, ids):
+            proc.stdin.write(json.dumps({"hook_event_name": "SessionEnd", "session_id": session,
+                                         "transcript_path": str(self.transcript), "cwd": str(self.root)}))
+        for proc in procs:
+            proc.stdin.close()
+            proc.stdin = None
+        for proc in procs:
+            _, err = proc.communicate()
+            self.assertEqual(proc.returncode, 0, err)
+        self.assertEqual(sorted(p["session_id"] for p in self.state()["pending"]), sorted(ids))
+
     def test_readme_hooks_never_block(self):
         readme = (SCRIPT.parents[2] / "README.md").read_text()
         commands = [line for line in readme.splitlines() if '"command":' in line]
