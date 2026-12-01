@@ -20,6 +20,7 @@ class SweepTest(unittest.TestCase):
 
     def decisions(self):
         (self.root / "decisions").mkdir(exist_ok=True)
+        (self.root / "decisions" / ".gitignore").write_text("*\n")
 
     def run_script(self, args=(), stdin=""):
         r = subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin,
@@ -40,6 +41,15 @@ class SweepTest(unittest.TestCase):
             self.assertEqual(self.hook(event, prompt="wrapping up"), "")
         self.run_script(["swept", "s1"])
         self.assertFalse((self.root / "decisions").exists())
+
+    def test_silent_for_a_decisions_folder_the_skill_did_not_make(self):
+        folder = self.root / "decisions"
+        folder.mkdir()
+        (folder / "0001-use-postgres.md").write_text("existing record")
+        for event in ("SessionStart", "UserPromptSubmit", "SessionEnd"):
+            self.assertEqual(self.hook(event, prompt="wrapping up"), "")
+        self.run_script(["swept", "s1"])
+        self.assertEqual([p.name for p in folder.iterdir()], ["0001-use-postgres.md"])
 
     def test_start_reminds(self):
         self.decisions()

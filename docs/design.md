@@ -8,7 +8,7 @@ Record product decisions while the reasoning is still fresh, then turn them into
 
 **Goals:** entries in the author's own reasoning; low interruption; one portable skill; honest case studies with real numbers and what went wrong.
 
-**Not in scope:** backfilling past decisions, a cross-project master log, publishing the skill.
+**Not in scope:** backfilling past decisions, a cross-project master log.
 
 **Failure looks like:** invented rationale, a log full of trivia, or an interview follow-up the author can't answer because the thinking wasn't theirs.
 
@@ -58,7 +58,7 @@ A `Stop` hook was rejected because it fires after every reply. `SessionEnd` cann
 
 **Project brief.** On first use, ask: what problem, for whom, what counts as success. Later changes are appended with a date.
 
-**First use.** Create `decisions/`, `brief.md` and `index.md`, and add `decisions/` to `.gitignore`. In a git worktree, use the main checkout's `decisions/`.
+**First use.** Create `decisions/` with a `.gitignore` containing `*` (so it stays out of git on every branch), `brief.md` and `index.md`. The project's own files are not changed. A `decisions/` folder without that file, or with tracked files, is not the skill's: stop and ask. In a git worktree, use the main checkout's `decisions/`.
 
 **Commands.** `/why-did-i-do-that log [note]` and `/why-did-i-do-that case-study`.
 

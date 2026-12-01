@@ -27,10 +27,14 @@ decisions/
 
 ## First use
 
+A `decisions/` folder is this skill's only if it contains a `.gitignore` with the line `*`.
+
+**Someone else's folder:** if `decisions/` exists without that, or `git ls-files decisions` lists any file, stop and tell the user. Write nothing there. They can move or rename it, or not track decisions in this project.
+
 Before the first entry:
 1. Ask: what problem is this project solving, for whom, and what would count as success?
-2. Create `decisions/`, then write `brief.md` with the answers in the user's words (unanswered is "Not decided") and an empty `index.md`.
-3. In a git repo only, append `decisions/` to the main checkout's `.gitignore` if it is not already there.
+2. Create `decisions/`. First write `decisions/.gitignore` containing `*`, which keeps the whole folder out of git on every branch. Then write `brief.md` with the answers in the user's words (unanswered is "Not decided") and an empty `index.md`.
+3. Leave the project's own files, including its `.gitignore`, unchanged. Never `git add -f` anything under `decisions/`.
 
 If the problem, audience or success measure later changes, append a dated note to `brief.md`. Keep the original.
 

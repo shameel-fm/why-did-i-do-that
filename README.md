@@ -4,14 +4,20 @@ A Claude Code skill that records the product decisions you make while building a
 
 ## Install
 
-Copy or symlink the inner `why-did-i-do-that/` folder. Choose one level.
+Download the repo:
+
+```sh
+git clone https://github.com/shameel-fm/why-did-i-do-that.git ~/why-did-i-do-that
+```
+
+Then copy or symlink the inner `why-did-i-do-that/` folder. Choose one level.
 
 ```sh
 # every project
-cp -R why-did-i-do-that ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R ~/why-did-i-do-that/why-did-i-do-that ~/.claude/skills/
 
 # one project (run from that project's root)
-mkdir -p .claude/skills && cp -R /path/to/repo/why-did-i-do-that .claude/skills/
+mkdir -p .claude/skills && cp -R ~/why-did-i-do-that/why-did-i-do-that .claude/skills/
 ```
 
 Needs Python 3.
@@ -44,6 +50,12 @@ Run `log` once in a new project: the hooks stay silent until `decisions/` exists
 
 Claude drafts entries at natural pauses; you approve, edit or skip. Saying "wrapping up", "done for today", "calling it a day", "that's it for today" or "end of session" starts the sweep. If you just close the window, your next session in that project offers a catch-up.
 
+## Your logs stay private
+
+`decisions/` contains its own `.gitignore`, so git ignores it on every branch and your project files are not changed. This does not cover `git add -f`, or sharing the project folder as a zip or copy. Check a case study for confidential details before you publish it.
+
+If a project already has its own `decisions/` folder, the skill stops and tells you instead of writing into it.
+
 ## Known limits
 
 - `decisions/` is kept out of git, so it has no backup there. Deleting the project or running `git clean -x` erases it. Back it up yourself.
@@ -51,6 +63,10 @@ Claude drafts entries at natural pauses; you approve, edit or skip. Saying "wrap
 - A catch-up sweep needs the old transcript to still exist.
 - Decisions made after a sweep in the same session are not caught up.
 - On Windows, two sessions ending at the same moment can lose one catch-up note.
+
+## License
+
+[MIT](LICENSE)
 
 ## Test
 

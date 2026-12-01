@@ -30,6 +30,14 @@ def project_root(cwd: str) -> Path:
         return Path(cwd)
 
 
+def is_ours(decisions: Path) -> bool:
+    """The skill's folder ignores itself; any other `decisions/` belongs to the project."""
+    try:
+        return "*" in (decisions / ".gitignore").read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        return False
+
+
 def load(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -92,7 +100,7 @@ def main(argv: list) -> int:
             return 0
 
     decisions = project_root(cwd) / "decisions"
-    if not decisions.is_dir():
+    if not is_ours(decisions):
         return 0
     path = decisions / ".sweep.json"
     # Held until the file closes, so the read-modify-write below is one step.
