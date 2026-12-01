@@ -4,6 +4,8 @@ Log a decision that was missed, or add a result to an existing one. The rules in
 
 The user asked for this, so do not refuse a decision for looking minor.
 
+If `decisions/` does not exist, run first use now. If they then have no decision to log, stop there: tracking is set up.
+
 **New decision**
 1. Draft from the note and this conversation using `../entry-template.md`. With no note, ask which decision they mean.
 2. Ask for each missing field. Do not fill gaps yourself.

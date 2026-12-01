@@ -109,6 +109,40 @@ class SweepTest(unittest.TestCase):
         self.assertNotIn(str(self.transcript), self.hook("SessionStart", session="s2"))
         self.assertEqual(self.state()["pending"], [])
 
+    def test_wrong_shape_state_backed_up(self):
+        self.decisions()
+        path = self.root / "decisions" / ".sweep.json"
+        for bad in ('{"swept":[],"pending":[1]}', '{"swept":[],"pending":[{}]}',
+                    '{"swept":[],"pending":"ab"}', '{"swept":[],"pending":[{"session_id":"x"}]}'):
+            path.write_text(bad)
+            self.hook("SessionStart", session="s2")
+            self.assertEqual(path.with_name(".sweep.json.bak").read_text(), bad)
+
+    def test_transcript_prints_only_dialogue(self):
+        def rec(kind, content, **extra):
+            return json.dumps({"type": kind, "message": {"content": content}, **extra})
+        self.transcript.write_text("\n".join([
+            rec("user", "use sqlite, no server to run"),
+            rec("assistant", [{"type": "text", "text": "Agreed."}, {"type": "tool_use", "input": {"x": "NOISE"}}]),
+            rec("user", [{"type": "tool_result", "content": "NOISE"}]),
+            rec("user", "NOISE", isMeta=True),
+            json.dumps({"type": "attachment", "content": "NOISE"}),
+            "not json"]))
+        out = self.run_script(["transcript", str(self.transcript)])
+        self.assertEqual(out, "user: use sqlite, no server to run\nclaude: Agreed.\n")
+
+    def test_catch_up_offer_gives_transcript_command(self):
+        self.decisions()
+        self.hook("SessionEnd")
+        self.assertIn("sweep.py transcript ", self.hook("SessionStart", session="s2"))
+
+    def test_readme_hooks_never_block(self):
+        readme = (SCRIPT.parents[2] / "README.md").read_text()
+        commands = [line for line in readme.splitlines() if '"command":' in line]
+        self.assertEqual(len(commands), 3)
+        for line in commands:
+            self.assertIn("|| true", line)
+
 
 if __name__ == "__main__":
     unittest.main()

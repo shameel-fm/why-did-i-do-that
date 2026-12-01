@@ -23,14 +23,14 @@ Copying the folder does not enable them. Merge this into `~/.claude/settings.jso
 ```json
 {
   "hooks": {
-    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\""}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\""}]}],
-    "SessionEnd": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\""}]}]
+    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\" || true"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\" || true"}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/why-did-i-do-that/hooks/sweep.py\" || true"}]}]
   }
 }
 ```
 
-For a project-level install, put it in `.claude/settings.local.json` and replace `$HOME` with `${CLAUDE_PROJECT_DIR}` in all three commands. Enable the hooks in one place only, or each will run twice.
+For a project-level install, put it in `.claude/settings.local.json` and replace `$HOME` with `${CLAUDE_PROJECT_DIR}` in all three commands. Enable the hooks in one place only, or each will run twice. Keep the `|| true`: without it, a moved or deleted skill folder makes Claude Code reject every prompt.
 
 ## Use
 

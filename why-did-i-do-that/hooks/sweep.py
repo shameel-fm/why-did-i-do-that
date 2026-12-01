@@ -29,7 +29,12 @@ def project_root(cwd: str) -> Path:
 def load(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return {"swept": list(data["swept"]), "pending": list(data["pending"])}
+        swept, pending = data["swept"], data["pending"]
+        if not (isinstance(swept, list) and isinstance(pending, list)
+                and all(isinstance(p["session_id"], str) and isinstance(p["transcript_path"], str)
+                        for p in pending)):
+            raise ValueError("unexpected state shape")
+        return {"swept": swept, "pending": pending}
     except FileNotFoundError:
         pass
     except (ValueError, KeyError, TypeError):
@@ -43,11 +48,35 @@ def save(path: Path, state: dict) -> None:
     os.replace(tmp, path)
 
 
+def script_command(*args: str) -> str:
+    return shlex.join(["python3", str(Path(__file__).resolve()), *args])
+
+
 def swept_command(session: str, cwd: str) -> str:
-    return shlex.join(["python3", str(Path(__file__).resolve()), "swept", session, cwd])
+    return script_command("swept", session, cwd)
+
+
+def print_dialogue(path: str) -> None:
+    """Only what was said: raw transcripts are mostly tool output and too big to read whole."""
+    with open(path, encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            try:
+                record = json.loads(line)
+                speaker = {"user": "user", "assistant": "claude"}[record["type"]]
+                content = record["message"]["content"]
+                if isinstance(content, str):
+                    content = [{"type": "text", "text": content}]
+                text = "\n".join(b["text"] for b in content if b["type"] == "text")
+            except (ValueError, KeyError, TypeError):
+                continue
+            if text and not record.get("isMeta"):
+                print(f"{speaker}: {text}")
 
 
 def main(argv: list) -> int:
+    if argv[:1] == ["transcript"] and len(argv) == 2:
+        print_dialogue(argv[1])
+        return 0
     if argv[:1] == ["swept"] and len(argv) >= 2:
         session, cwd = argv[1], argv[2] if len(argv) > 2 else os.getcwd()
         event, data = "swept", {}
@@ -80,7 +109,8 @@ def main(argv: list) -> int:
         for p in kept:
             if p["session_id"] != session:
                 print(f"Session {p['session_id']} ended without a decision sweep. Transcript: "
-                      f"{p['transcript_path']}\nOffer the user a catch-up sweep. Whether they accept "
+                      f"{p['transcript_path']}\nOffer the user a catch-up sweep. If they accept, read it with: "
+                      f"{script_command('transcript', p['transcript_path'])}\nWhether they accept "
                       f"or decline, then run: {swept_command(p['session_id'], cwd)}")
 
     elif event == "UserPromptSubmit":
