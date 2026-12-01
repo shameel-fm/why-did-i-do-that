@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Hooks for why-did-i-do-that. Detects moments and tracks unswept sessions; never writes entries.
+
+shortcut: decisions made after a sweep in the same session are not caught up; track a
+sweep timestamp if that starts losing entries.
+shortcut: two sessions ending at once can lose one pending entry; add a lock if it happens.
+"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+PHRASES = ("wrapping up", "done for today", "calling it a day", "that's it for today", "end of session")
+
+
+def project_root(cwd: str) -> Path:
+    """Main git checkout (so worktrees share one log), else cwd."""
+    try:
+        common = subprocess.run(
+            ["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, check=True).stdout.strip()
+        return Path(common).parent
+    except (OSError, subprocess.CalledProcessError):
+        return Path(cwd)
+
+
+def load(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {"swept": list(data["swept"]), "pending": list(data["pending"])}
+    except FileNotFoundError:
+        pass
+    except (ValueError, KeyError, TypeError):
+        path.replace(path.with_name(path.name + ".bak"))
+    return {"swept": [], "pending": []}
+
+
+def save(path: Path, state: dict) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def swept_command(session: str, cwd: str) -> str:
+    return shlex.join(["python3", str(Path(__file__).resolve()), "swept", session, cwd])
+
+
+def main(argv: list) -> int:
+    if argv[:1] == ["swept"] and len(argv) >= 2:
+        session, cwd = argv[1], argv[2] if len(argv) > 2 else os.getcwd()
+        event, data = "swept", {}
+    else:
+        try:
+            data = json.load(sys.stdin)
+            event, session, cwd = data["hook_event_name"], data["session_id"], data.get("cwd") or os.getcwd()
+        except (ValueError, KeyError, TypeError):
+            return 0
+
+    decisions = project_root(cwd) / "decisions"
+    if not decisions.is_dir():
+        return 0
+    path = decisions / ".sweep.json"
+    state = load(path)
+
+    if event == "swept":
+        state["pending"] = [p for p in state["pending"] if p["session_id"] != session]
+        if session not in state["swept"]:
+            state["swept"].append(session)
+        save(path, state)
+
+    elif event == "SessionStart":
+        print("This project tracks product decisions. Use the why-did-i-do-that skill: "
+              "draft qualifying decisions and offer them at natural pauses.")
+        kept = [p for p in state["pending"] if os.path.isfile(p["transcript_path"])]
+        if kept != state["pending"]:
+            state["pending"] = kept
+            save(path, state)
+        for p in kept:
+            if p["session_id"] != session:
+                print(f"Session {p['session_id']} ended without a decision sweep. Transcript: "
+                      f"{p['transcript_path']}\nOffer the user a catch-up sweep. Whether they accept "
+                      f"or decline, then run: {swept_command(p['session_id'], cwd)}")
+
+    elif event == "UserPromptSubmit":
+        prompt = str(data.get("prompt", "")).lower().replace("’", "'")
+        if any(phrase in prompt for phrase in PHRASES):
+            print("If the user is ending the session, run the why-did-i-do-that end-of-session "
+                  f"sweep, then run: {swept_command(session, cwd)}")
+
+    elif event == "SessionEnd":
+        transcript = data.get("transcript_path") or ""
+        known = session in state["swept"] or any(p["session_id"] == session for p in state["pending"])
+        if not known and os.path.isfile(transcript):
+            state["pending"].append({"session_id": session, "transcript_path": transcript})
+            save(path, state)
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

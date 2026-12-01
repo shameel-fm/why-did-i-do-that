@@ -1,0 +1,114 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "why-did-i-do-that" / "hooks" / "sweep.py"
+PHRASES = ["wrapping up", "done for today", "calling it a day", "that's it for today", "end of session"]
+
+
+class SweepTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "proj"
+        self.root.mkdir()
+        self.transcript = self.root.parent / "s1.jsonl"
+        self.transcript.write_text("{}")
+
+    def decisions(self):
+        (self.root / "decisions").mkdir(exist_ok=True)
+
+    def run_script(self, args=(), stdin=""):
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin,
+                           capture_output=True, text=True, cwd=self.root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def hook(self, event, session="s1", cwd=None, prompt=""):
+        return self.run_script(stdin=json.dumps({
+            "hook_event_name": event, "session_id": session, "prompt": prompt,
+            "transcript_path": str(self.transcript), "cwd": str(cwd or self.root)}))
+
+    def state(self):
+        return json.loads((self.root / "decisions" / ".sweep.json").read_text())
+
+    def test_silent_without_decisions_folder(self):
+        for event in ("SessionStart", "UserPromptSubmit", "SessionEnd"):
+            self.assertEqual(self.hook(event, prompt="wrapping up"), "")
+        self.run_script(["swept", "s1"])
+        self.assertFalse((self.root / "decisions").exists())
+
+    def test_start_reminds(self):
+        self.decisions()
+        self.assertIn("why-did-i-do-that", self.hook("SessionStart"))
+
+    def test_wrap_phrases(self):
+        self.decisions()
+        for phrase in PHRASES + ["That’s it for today"]:
+            out = self.hook("UserPromptSubmit", prompt=f"OK, {phrase.upper()} now")
+            self.assertIn("swept s1", out, phrase)
+        self.assertEqual(self.hook("UserPromptSubmit", prompt="wrap this in a function"), "")
+
+    def test_unswept_session_offered_next_start(self):
+        self.decisions()
+        self.hook("SessionEnd")
+        self.hook("SessionEnd")
+        self.assertIn(str(self.transcript), self.hook("SessionStart", session="s2"))
+        self.assertEqual(len(self.state()["pending"]), 1)
+
+    def test_swept_session_not_offered(self):
+        self.decisions()
+        self.run_script(["swept", "s1"])
+        self.hook("SessionEnd")
+        self.assertEqual(self.state()["pending"], [])
+
+    def test_swept_removes_pending(self):
+        self.decisions()
+        self.hook("SessionEnd")
+        self.run_script(["swept", "s1", str(self.root)])
+        self.assertEqual(self.state()["pending"], [])
+
+    def test_corrupt_state_backed_up(self):
+        self.decisions()
+        (self.root / "decisions" / ".sweep.json").write_text("{oops")
+        self.hook("SessionEnd")
+        self.assertEqual((self.root / "decisions" / ".sweep.json.bak").read_text(), "{oops")
+        self.assertEqual(len(self.state()["pending"]), 1)
+
+    def test_subfolder_and_worktree_use_main_root(self):
+        def git(*a):
+            subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                           check=True, capture_output=True)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "x")
+        worktree = self.root.parent / "wt"
+        git("worktree", "add", "-q", str(worktree))
+        self.decisions()
+        (self.root / "sub").mkdir()
+        self.hook("SessionEnd", session="a", cwd=self.root / "sub")
+        self.hook("SessionEnd", session="b", cwd=worktree)
+        self.assertEqual([p["session_id"] for p in self.state()["pending"]], ["a", "b"])
+
+    def test_bad_input(self):
+        self.decisions()
+        for stdin in ("", "nope", "[1]"):
+            self.assertEqual(self.run_script(stdin=stdin), "")
+
+    def test_current_session_not_offered(self):
+        self.decisions()
+        self.hook("SessionEnd")
+        self.assertNotIn(str(self.transcript), self.hook("SessionStart"))
+
+    def test_missing_transcript_dropped(self):
+        self.decisions()
+        self.hook("SessionEnd")
+        self.transcript.unlink()
+        self.assertNotIn(str(self.transcript), self.hook("SessionStart", session="s2"))
+        self.assertEqual(self.state()["pending"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
