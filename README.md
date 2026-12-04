@@ -2,7 +2,7 @@
 
 A Claude Code skill that writes down my product decisions while I still remember why I made them.
 
-I'm aiming for a junior product role, and I don't have a PM job title to point at. What I can show is how I think. This skill logs each real decision as I make it: the options, the trade-offs, what I picked, and how I'll know if I was right. When a project wraps up, it turns the log into a case study.
+Part of learning something new is reflection. This skill logs each real decision as I make it: the options, the trade-offs, what I picked, and how I'll know if I was right. When a project wraps up, it turns the log into a case study.
 
 ## Install
 
